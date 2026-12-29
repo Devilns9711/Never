@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Never</string>
+    <string name="title_activity_main">Never</string>
+    <string name="package_name">com.devilns9711.never</string>
+    <string name="custom_url_scheme">com.devilns9711.never</string>
+</resources>

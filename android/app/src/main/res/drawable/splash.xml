@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android 12 launch screen: cream backdrop with the 2:3 brand art centred.
+     The art's outer edges are the same cream, so the bands blend in seamlessly. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item
+        android:width="480dp"
+        android:height="720dp"
+        android:gravity="center">
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/splash_art" />
+    </item>
+</layer-list>
