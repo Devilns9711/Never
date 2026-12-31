@@ -1,18 +1,28 @@
-import { useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CheckIcon, SwipeArrowsIcon } from './Icons.jsx';
 import SwipeTile from './SwipeTile.jsx';
+import VirtualTileGrid from './VirtualTileGrid.jsx';
 import { formatCount } from '../lib/tracker.js';
 
-function CompletedTile({ number }) {
+// Tiles are windowed, so a tile that scrolls into view mounts fresh. Only the
+// tile that just landed from a swipe gets the arrival animation — older tiles
+// must stay still when they re-enter the window.
+const FRESH_ANIMATION_MS = 380;
+
+const CompletedTile = memo(function CompletedTile({ number, fresh = false }) {
   return (
-    <div className="tile tile--done" role="listitem" aria-label={`Number ${number}, completed`}>
+    <div
+      className={`tile tile--done${fresh ? ' tile--done--fresh' : ''}`}
+      role="listitem"
+      aria-label={`Number ${number}, completed`}
+    >
       <span className="tile__number" aria-hidden="true">
         {number}
       </span>
       <CheckIcon className="tile__check" size={10} strokeWidth={2.8} />
     </div>
   );
-}
+});
 
 export default function Tracker({
   pendingItems,
@@ -22,26 +32,69 @@ export default function Tracker({
 }) {
   const pendingScrollRef = useRef(null);
   const completedScrollRef = useRef(null);
+  const pendingGridRef = useRef(null);
+  const completedGridRef = useRef(null);
   const pendingTotal = pendingItems.length;
   const completedTotal = completedItems.length;
   const previousCompletedTotalRef = useRef(completedTotal);
+  const [freshKey, setFreshKey] = useState(null);
 
-  useEffect(() => {
+  // Reset: jump both grids back to the top before the next paint.
+  useLayoutEffect(() => {
     if (resetTick === 0) return;
+    pendingGridRef.current?.scrollToTop();
+    completedGridRef.current?.scrollToTop();
     if (pendingScrollRef.current) pendingScrollRef.current.scrollTop = 0;
     if (completedScrollRef.current) completedScrollRef.current.scrollTop = 0;
+    setFreshKey(null);
   }, [resetTick]);
 
   // Newest blocks land at the top of the completed grid. If that grid was
   // scrolled down while browsing older blocks, bring the new arrival into view.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previousTotal = previousCompletedTotalRef.current;
     previousCompletedTotalRef.current = completedTotal;
 
-    if (completedTotal > previousTotal && completedScrollRef.current) {
-      completedScrollRef.current.scrollTop = 0;
+    if (completedTotal > previousTotal) {
+      const newest = completedItems[0];
+      if (newest) setFreshKey(newest.key);
+      completedGridRef.current?.scrollToTop();
+      if (completedScrollRef.current) completedScrollRef.current.scrollTop = 0;
     }
-  }, [completedTotal]);
+  }, [completedTotal, completedItems]);
+
+  // Let the arrival animation run once, then forget it so the tile does not
+  // replay the animation if it scrolls out of the window and back in.
+  useEffect(() => {
+    if (!freshKey) return undefined;
+    const timer = window.setTimeout(() => {
+      setFreshKey((current) => (current === freshKey ? null : current));
+    }, FRESH_ANIMATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [freshKey]);
+
+  const renderPendingTile = useCallback(
+    (item) => (
+      <SwipeTile
+        key={item.key}
+        tileKey={item.key}
+        number={item.number}
+        onComplete={onComplete}
+      />
+    ),
+    [onComplete],
+  );
+
+  const renderCompletedTile = useCallback(
+    (item) => (
+      <CompletedTile
+        key={item.key}
+        number={item.number}
+        fresh={item.key === freshKey}
+      />
+    ),
+    [freshKey],
+  );
 
   return (
     <main className="tracker">
@@ -75,16 +128,12 @@ export default function Tracker({
           tabIndex={0}
         >
           {pendingTotal > 0 ? (
-            <div className="tile-grid tile-grid--pending" role="list">
-              {pendingItems.map((item) => (
-                <SwipeTile
-                  key={item.key}
-                  tileKey={item.key}
-                  number={item.number}
-                  onComplete={onComplete}
-                />
-              ))}
-            </div>
+            <VirtualTileGrid
+              ref={pendingGridRef}
+              items={pendingItems}
+              className="tile-grid tile-grid--pending"
+              renderItem={renderPendingTile}
+            />
           ) : (
             <div className="empty empty--finished">
               <span className="empty__badge" aria-hidden="true">
@@ -120,11 +169,12 @@ export default function Tracker({
             aria-label="Completed number blocks, newest first. Scroll to see more."
             tabIndex={0}
           >
-            <div className="tile-grid tile-grid--completed" role="list">
-              {completedItems.map((item) => (
-                <CompletedTile key={item.key} number={item.number} />
-              ))}
-            </div>
+            <VirtualTileGrid
+              ref={completedGridRef}
+              items={completedItems}
+              className="tile-grid tile-grid--completed"
+              renderItem={renderCompletedTile}
+            />
           </div>
         ) : (
           <div

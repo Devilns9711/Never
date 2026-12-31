@@ -571,6 +571,11 @@ button:focus-visible,
   border-color: var(--sage-line);
   box-shadow: 0 1px 1.5px rgba(37, 60, 44, 0.04),
     inset 0 -1px 0 rgba(37, 60, 44, 0.04);
+}
+
+/* Only a freshly completed block animates in. Tiles that mount later because
+   the windowed grid scrolled them into view stay still. */
+.tile--done--fresh {
   animation: done-in 340ms var(--ease-spring) both;
 }
 

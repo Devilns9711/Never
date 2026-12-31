@@ -9,6 +9,7 @@ npm install
 npm run dev      # start the dev server
 npm run build    # production bundle in dist/
 npm run preview  # serve the production build locally
+npm test         # unit tests for the windowed grid maths
 ```
 
 ## How it works
@@ -23,13 +24,18 @@ npm run preview  # serve the production build locally
 
 The whole app fits inside `100dvh`: a single header, the pending grid, and the completed grid are always visible, and only the two grids scroll — independently. Tile columns auto-fit the available width, and the layout is tuned for phones, tablets, desktops, landscape phones, and short windows.
 
+## Performance
+
+Both grids are windowed: only the rows on screen plus a buffer of about 25 tiles above and below (rounded up to whole rows) are mounted. Spacer padding stands in for the hidden rows, so the scrollbar, scroll position and layout match a full grid while low-power phones only paint ~85–140 tiles instead of 365–1,095. The window recalculates as you scroll (coalesced into one animation frame) and on resize or rotation. See `src/lib/virtualGrid.js` and `src/components/VirtualTileGrid.jsx`.
+
 ## Project structure
 
 ```
 src/
   App.jsx                 state, persistence, modal flows
-  components/             Header, Tracker, SwipeTile, modals, Toast, Icons
+  components/             Header, Tracker, VirtualTileGrid, SwipeTile, modals, Toast, Icons
   lib/tracker.js          storage sanitising, pending/completed derivation, pending slot pool
+  lib/virtualGrid.js      windowed grid maths (visible rows + buffer, spacer padding)
   styles.css              layout, theme, animations, responsive rules
 public/favicon.svg
 ```
